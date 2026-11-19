@@ -1,0 +1,23 @@
+{
+  "algorithm": "RandomForestRegressor(n_estimators=100, max_depth=12)",
+  "training_samples": 3200,
+  "test_samples": 800,
+  "features": [
+    "prior_occupancy",
+    "bus_capacity",
+    "stop_sequence_delta",
+    "target_stop_encoded",
+    "hour_of_day",
+    "is_peak_hour",
+    "day_of_week",
+    "is_weekend"
+  ],
+  "target": "target_occupancy",
+  "model_mae": 4.424,
+  "model_rmse": 5.762,
+  "baseline_mae": 9.496,
+  "baseline_rmse": 12.482,
+  "mae_improvement_pct": 53.41,
+  "trained_at": "2026-11-19T02:19:43.893110+00:00",
+  "data_nature": "Simulation-calibrated Warangal commuter distributions"
+}
