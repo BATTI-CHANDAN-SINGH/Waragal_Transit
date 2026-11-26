@@ -10,14 +10,8 @@ import {
   Cpu,
   RefreshCw,
   Send,
-  Users,
-  CheckCircle,
-  AlertTriangle,
-  Clock,
   Sparkles,
   ArrowRight,
-  ShieldCheck,
-  ChevronRight,
   SlidersHorizontal,
   X
 } from 'lucide-react';
@@ -26,32 +20,29 @@ const API_BASE = '/api';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
-  const [systemHealth, setSystemHealth] = useState(null);
   const [buses, setBuses] = useState([]);
   const [routes, setRoutes] = useState([]);
   const [stops, setStops] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [showNotifications, setShowNotifications] = useState(false);
-  const [loading, setLoading] = useState(false);
 
   // Predictor state
-  const [predBusId, setPredBusId] = useState('TS03-Z-101');
-  const [predStopId, setPredStopId] = useState('WGL_HNK_BS');
+  const [predBusId, setPredBusId] = useState('');
+  const [predStopId, setPredStopId] = useState('');
   const [predictionResult, setPredictionResult] = useState(null);
   const [predLoading, setPredLoading] = useState(false);
 
   // Simulator state
-  const [simBusId, setSimBusId] = useState('TS03-Z-101');
+  const [simBusId, setSimBusId] = useState('');
   const [simSteps, setSimSteps] = useState(1);
   const [simPeak, setSimPeak] = useState(false);
   const [simLoading, setSimLoading] = useState(false);
   const [simEvents, setSimEvents] = useState([]);
   const [manualBoarded, setManualBoarded] = useState(5);
   const [manualAlighted, setManualAlighted] = useState(2);
-  const [manualStopId, setManualStopId] = useState('WGL_NIT_MAIN');
+  const [manualStopId, setManualStopId] = useState('');
 
   // Route Explorer state
-  const [searchRouteQuery, setSearchRouteQuery] = useState('');
   const [selectedRouteId, setSelectedRouteId] = useState('WGL-101');
   const [routeDetail, setRouteDetail] = useState(null);
 
@@ -59,9 +50,7 @@ export default function App() {
   const [chatMessages, setChatMessages] = useState([
     {
       role: 'bot',
-      content: "👋 Hello! I am your AI Transportation Assistant for Warangal, Telangana.\n\nAsk me about live seat availability, crowded bus forecasts, schedules, or alternative routes!",
-      provenance: 'OFFICIAL_GTFS_PLUS_SIMULATED_LEDGER',
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      content: 'Hi! Ask about seats, routes, or bus crowding.'
     }
   ]);
   const [chatInput, setChatInput] = useState('');
@@ -69,7 +58,6 @@ export default function App() {
 
   // Initial Data Fetch
   useEffect(() => {
-    fetchHealth();
     fetchBuses();
     fetchRoutes();
     fetchStops();
@@ -87,19 +75,19 @@ export default function App() {
     }
   }, [selectedRouteId]);
 
-  const fetchHealth = async () => {
-    try {
-      const res = await fetch(`${API_BASE}/health`);
-      if (res.ok) setSystemHealth(await res.json());
-    } catch (err) {
-      console.error('Health fetch error:', err);
-    }
-  };
-
   const fetchBuses = async () => {
     try {
       const res = await fetch(`${API_BASE}/buses`);
-      if (res.ok) setBuses(await res.json());
+      if (res.ok) {
+        const data = await res.json();
+        setBuses(data);
+        setPredBusId((current) =>
+          data.some((bus) => bus.bus_id === current) ? current : data[0]?.bus_id || ''
+        );
+        setSimBusId((current) =>
+          data.some((bus) => bus.bus_id === current) ? current : data[0]?.bus_id || ''
+        );
+      }
     } catch (err) {
       console.error('Buses fetch error:', err);
     }
@@ -117,7 +105,16 @@ export default function App() {
   const fetchStops = async () => {
     try {
       const res = await fetch(`${API_BASE}/stops?region=WARANGAL`);
-      if (res.ok) setStops(await res.json());
+      if (res.ok) {
+        const data = await res.json();
+        setStops(data);
+        setPredStopId((current) =>
+          data.some((stop) => stop.stop_id === current) ? current : data[0]?.stop_id || ''
+        );
+        setManualStopId((current) =>
+          data.some((stop) => stop.stop_id === current) ? current : data[0]?.stop_id || ''
+        );
+      }
     } catch (err) {
       console.error('Stops fetch error:', err);
     }
@@ -211,8 +208,7 @@ export default function App() {
 
     const userMsg = {
       role: 'user',
-      content: textToSend,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      content: textToSend
     };
     setChatMessages((prev) => [...prev, userMsg]);
     setChatInput('');
@@ -228,9 +224,7 @@ export default function App() {
         const data = await res.json();
         const botMsg = {
           role: 'bot',
-          content: data.answer,
-          provenance: data.source_attribution,
-          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          content: data.answer
         };
         setChatMessages((prev) => [...prev, botMsg]);
       }
@@ -239,9 +233,7 @@ export default function App() {
         ...prev,
         {
           role: 'bot',
-          content: "Sorry, I encountered an issue connecting to the transit query service. Please try again.",
-          provenance: 'SYSTEM_ERROR',
-          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          content: 'Sorry, I could not reach the transit service. Please try again.'
         }
       ]);
     } finally {
@@ -285,10 +277,7 @@ export default function App() {
               <Bus size={24} color="#ffffff" />
             </div>
             <div>
-              <div className="app-title">AI Transportation System</div>
-              <div className="app-subtitle">
-                <MapPin size={12} color="#38bdf8" /> Warangal Tri-City Corridor • TGSRTC GTFS
-              </div>
+              <div className="app-title">Warangal Transit</div>
             </div>
           </div>
 
@@ -299,31 +288,31 @@ export default function App() {
                 className={`nav-tab-btn ${activeTab === 'dashboard' ? 'active' : ''}`}
                 onClick={() => setActiveTab('dashboard')}
               >
-                <Activity size={16} /> Dashboard
+                <Activity size={16} /> Live buses
               </button>
               <button
                 className={`nav-tab-btn ${activeTab === 'predictor' ? 'active' : ''}`}
                 onClick={() => setActiveTab('predictor')}
               >
-                <TrendingUp size={16} /> ML Seat Predictor
+                <TrendingUp size={16} /> Forecast
               </button>
               <button
                 className={`nav-tab-btn ${activeTab === 'simulator' ? 'active' : ''}`}
                 onClick={() => setActiveTab('simulator')}
               >
-                <SlidersHorizontal size={16} /> Ticket Simulator
+                <SlidersHorizontal size={16} /> Simulator
               </button>
               <button
                 className={`nav-tab-btn ${activeTab === 'routes' ? 'active' : ''}`}
                 onClick={() => setActiveTab('routes')}
               >
-                <Search size={16} /> Routes & Stops
+                <Search size={16} /> Routes
               </button>
               <button
                 className={`nav-tab-btn ${activeTab === 'chat' ? 'active' : ''}`}
                 onClick={() => setActiveTab('chat')}
               >
-                <Bot size={16} /> AI Assistant
+                <Bot size={16} /> Assistant
               </button>
             </nav>
 
@@ -337,6 +326,7 @@ export default function App() {
               <Bell size={18} />
               {unreadCount > 0 && (
                 <span
+                  className="glass-panel notification-panel"
                   style={{
                     position: 'absolute',
                     top: '-4px',
@@ -370,7 +360,6 @@ export default function App() {
             zIndex: 50,
             overflowY: 'auto'
           }}
-          className="glass-panel"
         >
           <div
             style={{
@@ -382,7 +371,7 @@ export default function App() {
             }}
           >
             <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Bell size={16} color="#38bdf8" /> Passenger Alerts ({notifications.length})
+              <Bell size={16} color="#38bdf8" /> Alerts
             </div>
             <button
               onClick={() => setShowNotifications(false)}
@@ -394,7 +383,7 @@ export default function App() {
           <div style={{ padding: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
             {notifications.length === 0 ? (
               <div style={{ color: '#64748b', fontSize: '0.85rem', textAlign: 'center', padding: '1rem' }}>
-                No active crowding or seat alerts right now.
+                No new alerts.
               </div>
             ) : (
               notifications.map((n) => (
@@ -421,68 +410,22 @@ export default function App() {
 
       {/* Main Content Area */}
       <main className="main-content">
-        {/* System Metrics Banner */}
-        <div className="metrics-grid">
-          <div className="metric-card">
-            <div className="metric-icon-wrap" style={{ background: 'rgba(37, 99, 235, 0.2)' }}>
-              <Bus size={24} color="#60a5fa" />
-            </div>
-            <div>
-              <div className="metric-val">{buses.length}</div>
-              <div className="metric-label">Active Warangal Fleet (TS03)</div>
-            </div>
-          </div>
-
-          <div className="metric-card">
-            <div className="metric-icon-wrap" style={{ background: 'rgba(16, 185, 129, 0.2)' }}>
-              <Users size={24} color="#34d399" />
-            </div>
-            <div>
-              <div className="metric-val">
-                {buses.reduce((acc, b) => acc + (b.available_seats || 0), 0)}
-              </div>
-              <div className="metric-label">Total Verified Open Seats</div>
-            </div>
-          </div>
-
-          <div className="metric-card">
-            <div className="metric-icon-wrap" style={{ background: 'rgba(245, 158, 11, 0.2)' }}>
-              <MapPin size={24} color="#fbbf24" />
-            </div>
-            <div>
-              <div className="metric-val">{routes.length}</div>
-              <div className="metric-label">Corridor Routes (WGL 101-104)</div>
-            </div>
-          </div>
-
-          <div className="metric-card">
-            <div className="metric-icon-wrap" style={{ background: 'rgba(99, 102, 241, 0.2)' }}>
-              <ShieldCheck size={24} color="#818cf8" />
-            </div>
-            <div>
-              <div className="metric-val">{systemHealth?.total_stops || 4719}</div>
-              <div className="metric-label">TGSRTC Ingested Stops</div>
-            </div>
-          </div>
-        </div>
-
         {/* TAB 1: DASHBOARD */}
         {activeTab === 'dashboard' && (
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
               <div>
-                <h2 style={{ fontSize: '1.25rem', fontWeight: 700 }}>Live Corridor Occupancy & Seat Availability</h2>
-                <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                  Monitored public transit fleet along Kazipet, NIT Warangal, Hanamkonda & Warangal Railway Station
-                </p>
+                <h2 style={{ fontSize: '1.35rem', fontWeight: 700 }}>Live buses</h2>
               </div>
               <button className="btn btn-secondary" onClick={() => { fetchBuses(); fetchNotifications(); }}>
-                <RefreshCw size={14} /> Refresh Telemetry
+                <RefreshCw size={14} /> Refresh
               </button>
             </div>
 
             <div className="bus-grid">
-              {buses.map((bus) => {
+              {buses.length === 0 ? (
+                <p className="empty-state">No buses available right now.</p>
+              ) : buses.map((bus) => {
                 const ratio = bus.current_occupancy / Math.max(1, bus.capacity);
                 const percent = Math.min(100, Math.round(ratio * 100));
                 return (
@@ -490,22 +433,22 @@ export default function App() {
                     <div className="bus-card-top">
                       <div>
                         <div className="bus-id-tag">{bus.bus_id}</div>
-                        <div className="bus-route-name">Route {bus.route_id} • Capacity {bus.capacity}</div>
+                        <div className="bus-route-name">Route {bus.route_id}</div>
                       </div>
                       <span className={`badge ${getCrowdBadgeClass(bus.crowding_level)}`}>
-                        {bus.crowding_level} Crowding
+                        {bus.crowding_level}
                       </span>
                     </div>
 
                     <div style={{ fontSize: '0.82rem', color: '#94a3b8', margin: '0.4rem 0' }}>
-                      📍 Last stop: <span style={{ color: '#f8fafc', fontWeight: 600 }}>{bus.last_stop_name || bus.last_stop_id}</span>
+                      <MapPin size={13} /> {bus.last_stop_name || bus.last_stop_id}
                     </div>
 
                     {/* Progress Bar */}
                     <div className="progress-bar-wrap">
                       <div className="progress-header">
-                        <span>Occupancy: {bus.current_occupancy} / {bus.capacity}</span>
-                        <span style={{ fontWeight: 700, color: '#38bdf8' }}>{bus.available_seats} Seats Available</span>
+                        <span>{bus.current_occupancy} of {bus.capacity} passengers</span>
+                        <span style={{ fontWeight: 700, color: '#38bdf8' }}>{bus.available_seats} seats free</span>
                       </div>
                       <div className="progress-track">
                         <div
@@ -519,9 +462,6 @@ export default function App() {
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1rem' }}>
-                      <span className="badge badge-provenance">
-                        LEDGER SIMULATED
-                      </span>
                       <div style={{ display: 'flex', gap: '0.5rem' }}>
                         <button
                           className="btn btn-secondary"
@@ -531,7 +471,7 @@ export default function App() {
                             setActiveTab('predictor');
                           }}
                         >
-                          Forecast Seats <ArrowRight size={12} />
+                          Forecast <ArrowRight size={12} />
                         </button>
                         <button
                           className="btn btn-primary"
@@ -541,7 +481,7 @@ export default function App() {
                             setActiveTab('simulator');
                           }}
                         >
-                          Simulate Stop
+                          Simulate
                         </button>
                       </div>
                     </div>
@@ -559,27 +499,26 @@ export default function App() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
                 <Cpu size={28} color="#38bdf8" />
                 <div>
-                  <h2 style={{ fontSize: '1.35rem', fontWeight: 700 }}>ML Upcoming Stop Occupancy & Seat Forecaster</h2>
-                  <p style={{ fontSize: '0.82rem', color: '#94a3b8' }}>
-                    Trained Random Forest Regressor calibrated with Warangal sequence deltas, peak hours, and stop demand weights.
-                  </p>
+                  <h2 style={{ fontSize: '1.35rem', fontWeight: 700 }}>Seat forecast</h2>
                 </div>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.5rem' }}>
                 <div>
                   <label style={{ fontSize: '0.82rem', fontWeight: 600, display: 'block', marginBottom: '0.4rem' }}>
-                    Select Approaching Bus:
+                    Bus
                   </label>
                   <select
                     className="chat-input"
                     style={{ width: '100%', padding: '0.65rem' }}
                     value={predBusId}
+                    disabled={buses.length === 0}
                     onChange={(e) => setPredBusId(e.target.value)}
                   >
-                    {buses.map((b) => (
+                      <option value="" disabled>{buses.length ? 'Select a bus' : 'No buses available'}</option>
+                      {buses.map((b) => (
                       <option key={b.bus_id} value={b.bus_id}>
-                        {b.bus_id} (Route {b.route_id} • Currently {b.current_occupancy} onboard)
+                        {b.bus_id} · Route {b.route_id}
                       </option>
                     ))}
                   </select>
@@ -587,14 +526,16 @@ export default function App() {
 
                 <div>
                   <label style={{ fontSize: '0.82rem', fontWeight: 600, display: 'block', marginBottom: '0.4rem' }}>
-                    Select Your Boarding Stop:
+                    Boarding stop
                   </label>
                   <select
                     className="chat-input"
                     style={{ width: '100%', padding: '0.65rem' }}
                     value={predStopId}
+                    disabled={stops.length === 0}
                     onChange={(e) => setPredStopId(e.target.value)}
                   >
+                    <option value="" disabled>{stops.length ? 'Select a stop' : 'No stops available'}</option>
                     {stops.map((s) => (
                       <option key={s.stop_id} value={s.stop_id}>
                         {s.stop_name}
@@ -608,10 +549,10 @@ export default function App() {
                 className="btn btn-primary"
                 style={{ width: '100%', padding: '0.85rem' }}
                 onClick={runPrediction}
-                disabled={predLoading}
+                disabled={predLoading || !buses.some((bus) => bus.bus_id === predBusId) || !stops.some((stop) => stop.stop_id === predStopId)}
               >
                 {predLoading ? <RefreshCw size={16} className="animate-spin" /> : <Sparkles size={16} />}
-                Predict Occupancy & Available Seats
+                Get forecast
               </button>
 
               {predictionResult && (
@@ -629,49 +570,36 @@ export default function App() {
                       <div style={{ fontSize: '1.1rem', fontWeight: 700 }}>
                         Forecast for {predictionResult.target_stop_name}
                       </div>
-                      <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
-                        Bus {predictionResult.bus_id} (Capacity: {predictionResult.bus_capacity})
-                      </div>
+                      <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Bus {predictionResult.bus_id}</div>
                     </div>
                     <span className={`badge ${getCrowdBadgeClass(predictionResult.predicted_crowding_level)}`}>
-                      {predictionResult.predicted_crowding_level} Crowding
+                      {predictionResult.predicted_crowding_level}
                     </span>
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', margin: '1rem 0' }}>
                     <div style={{ background: '#1e293b', padding: '1rem', borderRadius: '8px', textAlign: 'center' }}>
-                      <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Predicted Occupancy</div>
+                      <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Passengers</div>
                       <div style={{ fontSize: '1.6rem', fontWeight: 700, color: '#f8fafc' }}>
                         {predictionResult.predicted_occupancy}
                       </div>
-                      <div style={{ fontSize: '0.72rem', color: '#64748b' }}>passengers onboard</div>
                     </div>
 
                     <div style={{ background: '#1e293b', padding: '1rem', borderRadius: '8px', textAlign: 'center' }}>
-                      <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Estimated Seats Available</div>
+                      <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Seats free</div>
                       <div style={{ fontSize: '1.6rem', fontWeight: 700, color: '#38bdf8' }}>
                         {predictionResult.predicted_available_seats}
                       </div>
-                      <div style={{ fontSize: '0.72rem', color: '#64748b' }}>open seats left</div>
                     </div>
 
                     <div style={{ background: '#1e293b', padding: '1rem', borderRadius: '8px', textAlign: 'center' }}>
-                      <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Confidence Score</div>
+                      <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Confidence</div>
                       <div style={{ fontSize: '1.6rem', fontWeight: 700, color: '#34d399' }}>
                         {Math.round(predictionResult.confidence_score * 100)}%
                       </div>
-                      <div style={{ fontSize: '0.72rem', color: '#64748b' }}>model tree agreement</div>
                     </div>
                   </div>
 
-                  <div style={{ fontSize: '0.8rem', color: '#94a3b8', borderTop: '1px solid #1e293b', paddingTop: '0.85rem' }}>
-                    <div>• <strong>Model:</strong> {predictionResult.model_name}</div>
-                    <div>• <strong>Naive Baseline:</strong> {predictionResult.baseline_occupancy} passengers (Prior count carry-forward)</div>
-                    <div>• <strong>Stop Sequence Delta:</strong> {predictionResult.features_used.stop_sequence_delta} stops downstream</div>
-                    <div style={{ marginTop: '0.4rem' }}>
-                      <span className="badge badge-provenance">PROVENANCE: {predictionResult.data_provenance}</span>
-                    </div>
-                  </div>
                 </div>
               )}
             </div>
@@ -685,22 +613,24 @@ export default function App() {
             <div className="glass-panel" style={{ padding: '1.5rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.25rem' }}>
                 <SlidersHorizontal size={24} color="#38bdf8" />
-                <h2 style={{ fontSize: '1.25rem', fontWeight: 700 }}>Ticket Machine Simulator</h2>
+                <h2 style={{ fontSize: '1.25rem', fontWeight: 700 }}>Bus simulator</h2>
               </div>
 
               <div style={{ marginBottom: '1rem' }}>
                 <label style={{ fontSize: '0.82rem', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>
-                  Target Bus:
+                  Bus
                 </label>
                 <select
                   className="chat-input"
                   style={{ width: '100%', padding: '0.65rem' }}
                   value={simBusId}
+                  disabled={buses.length === 0}
                   onChange={(e) => setSimBusId(e.target.value)}
                 >
-                  {buses.map((b) => (
+                <option value="" disabled>{buses.length ? 'Select a bus' : 'No buses available'}</option>
+                {buses.map((b) => (
                     <option key={b.bus_id} value={b.bus_id}>
-                      {b.bus_id} (Route {b.route_id} • Currently {b.current_occupancy}/{b.capacity})
+                      {b.bus_id}
                     </option>
                   ))}
                 </select>
@@ -709,11 +639,11 @@ export default function App() {
               {/* Mode A: Auto Commuter Stream Simulation */}
               <div style={{ background: '#1e293b', padding: '1rem', borderRadius: '10px', marginBottom: '1.25rem' }}>
                 <div style={{ fontSize: '0.9rem', fontWeight: 600, marginBottom: '0.65rem' }}>
-                  Mode A: Route Progress Simulation
+                  Advance along route
                 </div>
                 <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '0.85rem' }}>
                   <div>
-                    <label style={{ fontSize: '0.78rem', color: '#94a3b8', display: 'block' }}>Stops to Advance:</label>
+                    <label style={{ fontSize: '0.78rem', color: '#94a3b8', display: 'block' }}>Stops</label>
                     <input
                       type="number"
                       min="1"
@@ -732,7 +662,7 @@ export default function App() {
                       onChange={(e) => setSimPeak(e.target.checked)}
                     />
                     <label htmlFor="peakCheck" style={{ fontSize: '0.82rem', cursor: 'pointer' }}>
-                      Simulate Peak Hour Rush (+60% flow)
+                      Peak-hour traffic
                     </label>
                   </div>
                 </div>
@@ -740,23 +670,20 @@ export default function App() {
                   className="btn btn-primary"
                   style={{ width: '100%' }}
                   onClick={runSimulation}
-                  disabled={simLoading}
+                  disabled={simLoading || !buses.some((bus) => bus.bus_id === simBusId)}
                 >
-                  {simLoading ? 'Simulating...' : 'Advance Bus Through Route Stops'}
+                  {simLoading ? 'Updating...' : 'Advance bus'}
                 </button>
               </div>
 
               {/* Mode B: Manual Stop Transition */}
               <div style={{ background: '#1e293b', padding: '1rem', borderRadius: '10px' }}>
                 <div style={{ fontSize: '0.9rem', fontWeight: 600, marginBottom: '0.65rem' }}>
-                  Mode B: Manual Passenger Transition (Ledger Formula)
+                  Record passenger count
                 </div>
-                <p style={{ fontSize: '0.75rem', color: '#94a3b8', marginBottom: '0.85rem' }}>
-                  Formula: <code>Occupancy = Previous + Boarded - Alighted</code>
-                </p>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '0.75rem' }}>
                   <div>
-                    <label style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Boarded (+):</label>
+                    <label style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Boarded</label>
                     <input
                       type="number"
                       min="0"
@@ -767,7 +694,7 @@ export default function App() {
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Alighted (-):</label>
+                    <label style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Alighted</label>
                     <input
                       type="number"
                       min="0"
@@ -780,13 +707,15 @@ export default function App() {
                 </div>
 
                 <div style={{ marginBottom: '0.85rem' }}>
-                  <label style={{ fontSize: '0.78rem', color: '#94a3b8' }}>At Stop:</label>
+                  <label style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Stop</label>
                   <select
                     className="chat-input"
                     style={{ width: '100%', marginTop: '0.2rem', padding: '0.5rem' }}
                     value={manualStopId}
+                    disabled={stops.length === 0}
                     onChange={(e) => setManualStopId(e.target.value)}
                   >
+                    <option value="" disabled>{stops.length ? 'Select a stop' : 'No stops available'}</option>
                     {stops.map((s) => (
                       <option key={s.stop_id} value={s.stop_id}>
                         {s.stop_name}
@@ -799,9 +728,9 @@ export default function App() {
                   className="btn btn-secondary"
                   style={{ width: '100%' }}
                   onClick={submitManualEvent}
-                  disabled={simLoading}
+                  disabled={simLoading || !buses.some((bus) => bus.bus_id === simBusId) || !stops.some((stop) => stop.stop_id === manualStopId)}
                 >
-                  Record Validated Ledger Event
+                  Save count
                 </button>
               </div>
             </div>
@@ -809,14 +738,13 @@ export default function App() {
             {/* Live Event Ledger */}
             <div className="glass-panel" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                <h3 style={{ fontSize: '1.1rem', fontWeight: 700 }}>Simulated Event Ledger</h3>
-                <span className="badge badge-provenance">AUDIT LOG</span>
+                <h3 style={{ fontSize: '1.1rem', fontWeight: 700 }}>Recent updates</h3>
               </div>
 
               <div style={{ flex: 1, overflowY: 'auto', maxHeight: '520px' }}>
                 {simEvents.length === 0 ? (
                   <div style={{ textAlign: 'center', color: '#64748b', padding: '3rem 1rem' }}>
-                    Run a simulation or submit manual passenger counts to inspect validated transitions.
+                    No updates yet.
                   </div>
                 ) : (
                   simEvents.map((evt, idx) => (
@@ -835,13 +763,13 @@ export default function App() {
                         <span style={{ color: '#64748b' }}>{new Date(evt.timestamp).toLocaleTimeString()}</span>
                       </div>
                       <div style={{ fontSize: '0.8rem', color: '#f8fafc', marginTop: '0.2rem' }}>
-                        📍 {evt.stop_name || evt.stop_id}
+                        {evt.stop_name || evt.stop_id}
                       </div>
                       <div style={{ display: 'flex', gap: '0.85rem', marginTop: '0.4rem', fontSize: '0.78rem' }}>
                         <span style={{ color: '#34d399' }}>+{evt.boarded} boarded</span>
                         <span style={{ color: '#f87171' }}>-{evt.alighted} alighted</span>
                         <span style={{ color: '#94a3b8' }}>
-                          Now: {evt.occupancy_after} onboard ({evt.available_seats} seats free)
+                          {evt.occupancy_after} onboard · {evt.available_seats} seats free
                         </span>
                       </div>
                     </div>
@@ -858,7 +786,7 @@ export default function App() {
             <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: '1.5rem' }}>
               {/* Route List */}
               <div className="glass-panel" style={{ padding: '1.25rem' }}>
-                <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '0.85rem' }}>Warangal Corridor Routes</h3>
+                <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '0.85rem' }}>Routes</h3>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                   {routes.map((r) => (
                     <div
@@ -875,7 +803,6 @@ export default function App() {
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <span style={{ fontWeight: 700, color: '#38bdf8' }}>Route {r.route_short_name}</span>
-                        <span className="badge badge-provenance">{r.data_provenance}</span>
                       </div>
                       <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: '0.35rem' }}>
                         {r.route_long_name}
@@ -894,15 +821,11 @@ export default function App() {
                         <h2 style={{ fontSize: '1.3rem', fontWeight: 700 }}>
                           Route {routeDetail.route_short_name}: {routeDetail.route_long_name}
                         </h2>
-                        <div style={{ fontSize: '0.82rem', color: '#94a3b8', marginTop: '0.2rem' }}>
-                          Agency: {routeDetail.agency_id} • Region: {routeDetail.region}
-                        </div>
                       </div>
-                      <span className="badge badge-provenance">{routeDetail.data_provenance}</span>
                     </div>
 
                     <h4 style={{ fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.75rem', color: '#38bdf8' }}>
-                      Chronological Corridor Stop Sequence:
+                      Stops
                     </h4>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
@@ -916,7 +839,7 @@ export default function App() {
                             background: '#0f172a',
                             padding: '0.75rem 1rem',
                             borderRadius: '8px',
-                            border: '1px solid #1e293b'
+                            border: '1px solid #38bdf8'
                           }}
                         >
                           <div
@@ -924,8 +847,8 @@ export default function App() {
                               width: '28px',
                               height: '28px',
                               borderRadius: '9999px',
-                              background: '#1e293b',
-                              border: '1px solid #334155',
+                              background: '#38bdf8',
+                              border: '1px solid #38bdf8',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
@@ -937,8 +860,7 @@ export default function App() {
                           </div>
                           <div style={{ flex: 1 }}>
                             <div style={{ fontWeight: 600, fontSize: '0.88rem' }}>{st.stop_name}</div>
-                            <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                              Stop ID: <code>{st.stop_id}</code> • Lat: {st.stop_lat.toFixed(4)}, Lon: {st.stop_lon.toFixed(4)}
+                            <div style={{ fontSize: '0.75rem', color: '#38bdf8' }}>
                             </div>
                           </div>
                           <button
@@ -957,7 +879,7 @@ export default function App() {
                   </div>
                 ) : (
                   <div style={{ textAlign: 'center', padding: '3rem', color: '#64748b' }}>
-                    Select a route to view its ordered stops and timetable.
+                    Choose a route to see its stops.
                   </div>
                 )}
               </div>
@@ -982,13 +904,9 @@ export default function App() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                   <Bot size={22} color="#38bdf8" />
                   <div>
-                    <div style={{ fontSize: '1rem', fontWeight: 700 }}>AI Transportation Assistant</div>
-                    <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
-                      NLP Intent Parser • Grounded Database RAG • Scikit-Learn Forecaster
-                    </div>
+                    <div style={{ fontSize: '1rem', fontWeight: 700 }}>Transit assistant</div>
                   </div>
                 </div>
-                <span className="badge badge-provenance">RAG GROUNDED</span>
               </div>
 
               {/* Chat Messages */}
@@ -999,25 +917,11 @@ export default function App() {
                     className={`chat-bubble ${msg.role === 'user' ? 'chat-user' : 'chat-bot'}`}
                   >
                     <div style={{ whiteSpace: 'pre-wrap' }}>{msg.content}</div>
-                    {msg.provenance && (
-                      <div
-                        style={{
-                          fontSize: '0.68rem',
-                          color: '#94a3b8',
-                          marginTop: '0.5rem',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.35rem'
-                        }}
-                      >
-                        <ShieldCheck size={12} color="#38bdf8" /> Source: {msg.provenance} • {msg.time}
-                      </div>
-                    )}
                   </div>
                 ))}
                 {chatLoading && (
                   <div className="chat-bubble chat-bot" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <RefreshCw size={14} className="animate-spin" /> Retrieving verified schedule & forecasting occupancy...
+                    <RefreshCw size={14} className="animate-spin" /> Thinking…
                   </div>
                 )}
               </div>
@@ -1069,7 +973,7 @@ export default function App() {
               >
                 <input
                   type="text"
-                  placeholder="Ask a question (e.g., 'Will I get a seat at NIT Warangal?')"
+                  placeholder="Ask about seats or routes"
                   className="chat-input"
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
